@@ -1,0 +1,17 @@
+*** SAMPLE RESUME: invented person, used only until you add your own ***
+
+Sam Example
+Backend engineer, 6 years of experience
+
+Skills: Python, Django, FastAPI, PostgreSQL, Redis, Docker, Kubernetes, AWS, REST APIs, Git, CI/CD, Linux
+
+Experience
+Example Payments Ltd, Senior backend engineer, 2022 to now
+- Built REST APIs in Python and FastAPI for a payments product
+- Ran services on AWS with Docker and Kubernetes
+Sample Software Co, Python developer, 2019 to 2022
+- Maintained a Django application on PostgreSQL
+- Wrote unit testing and GitHub Actions pipelines
+
+Education
+BSc Computer Science, Example University, 2019

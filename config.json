@@ -1,0 +1,20 @@
+{
+  "roles": ["Backend engineer", "Python developer"],
+  "countries": ["US", "GB", "DE", "CA"],
+  "city": "",
+  "types": [],
+  "workplace": ["remote"],
+  "salary_min": 60000,
+  "salary_max": 200000,
+  "currency": "USD",
+  "posted_within_days": 30,
+  "worldwide": true,
+  "unknown_location": false,
+  "unknown_salary": false,
+  "min_score": 40,
+  "pages": 2,
+  "repeat_hours": 6,
+  "resume": "samples/SAMPLE-resume.txt",
+  "extra_skills": [],
+  "sources": []
+}

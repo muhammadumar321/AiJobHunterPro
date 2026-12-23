@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Remote job agent</title>
+<meta name="claude:search" content="Job search and application tracker in the browser. Search live job listings by title, pay, country, job type and workplace with pay converted to one currency, match them to a resume, save jobs, track applications, compare jobs, tailor a resume, draft a cover letter, prepare for interviews and look up company reviews. Job board, job finder, job tracker.">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><div><h1>Remote job agent</h1><p class="dim" id="when">Loading listings</p><div class="rline"><button class="main rf" type="button" disabled>Refresh listings</button><span class="rs" role="status"></span></div></div>
+<nav id="nav" aria-label="Main"><a href="#search">Search</a><a href="#saved">Saved<b id="nsaved"></b></a><a href="#resume">Resume</a><a href="#activity">Activity</a></nav></header>
+<main>
+<div id="v-search" class="two">
+<section class="panel" id="form">
+<div class="combo"><label for="roles">Job titles, separated by commas</label><input id="roles" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list" placeholder="Any job"><div id="sug" role="listbox" hidden></div><div id="related" class="chips"></div></div>
+<div><span class="lab" id="lt">Job type</span><div class="chips tog" id="types" role="group" aria-labelledby="lt"></div></div>
+<div><span class="lab" id="lw">Workplace</span><div class="chips tog" id="places" role="group" aria-labelledby="lw"></div></div>
+<div><label for="addc">Job countries<select id="addc"></select></label><div class="chips" id="chips"></div></div>
+<label for="home">Where you live<select id="home"></select></label>
+<div class="g"><label for="min">Lowest pay a year<input id="min" type="number" min="0" inputmode="numeric" placeholder="Any"></label><label for="max">Highest pay a year<input id="max" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
+<label for="cur">Currency<select id="cur"></select></label><label for="per">Show pay per<select id="per"><option value="1">Year</option><option value="12">Month</option><option value="2080">Hour</option></select></label></div>
+<details><summary>More filters</summary><div class="g">
+<label for="from">Posted from<input id="from" type="datetime-local"></label><label for="to">Posted to<input id="to" type="datetime-local"></label>
+<label for="level">Level<select id="level"><option value="">Any</option><option value="entry">Entry or trainee</option><option value="none">Not stated</option><option value="senior">Senior</option><option value="lead">Lead or manager</option></select></label>
+<label for="src">Source<select id="src"></select></label><label for="city">City<input id="city" placeholder="Any"></label><label for="score">Lowest match score<input id="score" type="number" min="0" max="100" inputmode="numeric"></label>
+<div class="checks wide"><label for="world"><input type="checkbox" id="world">Include worldwide jobs</label><label for="nopay"><input type="checkbox" id="nopay">Include jobs with no pay listed</label><label for="noloc"><input type="checkbox" id="noloc">Include jobs with no location listed</label><label for="canapply"><input type="checkbox" id="canapply">Only jobs open to where I live</label><label for="onlywatch"><input type="checkbox" id="onlywatch">Only companies I watch</label></div></div></details>
+<label for="watch">Companies to watch, separated by commas<input id="watch" autocomplete="off" placeholder="For example Stripe, GitLab"></label>
+<div class="btns"><button id="savesearch" type="button">Save this search</button><button id="reset" type="button">Clear</button></div>
+<div id="searches"></div>
+<button class="main" id="seejobs" type="button">Show jobs</button>
+</section>
+<section class="panel" id="results"><div class="top"><h2 id="count" role="status">Jobs</h2><label for="sort">Sort by<select id="sort"><option value="score">Best match</option><option value="posted">Newest</option><option value="pay">Highest pay</option></select></label><button id="csv" type="button" hidden>Save list</button></div>
+<div class="rline"><button class="rf" type="button" disabled>Refresh listings</button><button id="onlynew" type="button" aria-pressed="false" hidden></button><span class="rs"></span></div>
+<details id="else"><summary>Search LinkedIn, Indeed and other sites</summary><p class="dim" id="elsefor"></p><div class="chips" id="elselinks"></div><p class="dim">These sites do not allow other tools to collect their jobs. Found one you like there? Add it here to score and track it.</p><div class="btns"><button type="button" class="addown">Add a job from another site</button></div></details>
+<div id="hint" class="note" hidden></div><div id="jobs"></div><button id="more" type="button" hidden>Show more</button></section>
+</div>
+
+<div id="v-saved" hidden><section class="panel"><div class="top"><h2>Saved jobs</h2><button type="button" class="addown">Add a job</button><button id="cmp" type="button" disabled>Compare</button></div><p class="dim" id="savednote"></p><div id="due"></div><div class="chips tog" id="stages" role="group" aria-label="Application status"></div><div id="savedlist"></div></section>
+<section class="panel" id="gapbox" hidden><h2>Skills your saved jobs ask for that your resume lacks</h2><div id="gaps"></div></section></div>
+
+<div id="v-resume" hidden><section class="panel"><h2>Your resume</h2><p id="rinfo"></p><div class="btns"><label class="file">Choose file<input type="file" id="cv" accept=".pdf,.docx,.txt,.md"></label><button id="delcv" type="button">Remove</button></div>
+<label for="cvtext">Resume text. You can paste or correct it here<textarea id="cvtext" rows="14"></textarea></label><button class="main" id="usetext" type="button">Save resume text</button>
+<p class="dim" id="cvnote">Your resume is kept in this browser. Its text goes to Claude only when you press a button that says so, such as Rewrite with Claude. The other tools run in your browser and send nothing.</p></section></div>
+
+<div id="v-activity" hidden><section class="panel" id="fresh"><h2>Refresh listings</h2><p class="dim" id="ftext">Asks Claude to check the job sites for your job titles, types and countries. It usually takes a few minutes, and you can close this page. Each refresh uses a little of your Claude allowance.</p>
+<p id="fwhat"></p><button class="main rf" type="button" disabled>Refresh listings</button> <span class="rs"></span></section>
+<section class="panel"><h2>Progress</h2><div id="run"><p class="dim">No request yet.</p></div></section></div>
+<footer id="foot"></footer>
+</main>
+<div id="cmpbar" hidden><span id="cmpn"></span><button type="button" id="cmpgo" class="main">Compare</button><button type="button" id="cmpx">Clear</button></div>
+<dialog id="dlg" aria-labelledby="dt"><div class="dhead"><h2 id="dt"></h2><button type="button" id="dx">Close</button></div><div id="dbody"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="free.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

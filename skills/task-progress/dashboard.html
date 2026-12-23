@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Remote job agent</title>
+<meta name="claude:search" content="Progress and results page of a remote job search agent. Shows the steps and activity log of a search and a list of matching remote jobs with pay converted to one currency. Filter by posting date, salary, country, city and source.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f5,#101614);--panel:light-dark(#fff,#18211e);--ink:light-dark(#16211d,#e6ede9);--dim:light-dark(#5b6963,#9aaaa3);--line:light-dark(#d9e0dc,#2c3834);--go:light-dark(#0b6b4f,#5cc79f);--go-ink:light-dark(#fff,#08221a);--soft:light-dark(#e4f0eb,#1d332b);--warn:light-dark(#8a5200,#e5ac58);--bad:light-dark(#a5281b,#f0897c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+main,header{max-width:1240px;margin:auto;padding:0 20px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding-top:20px;padding-bottom:12px}
+h1{font-size:21px;margin:0;letter-spacing:-.01em}h2{font-size:16px;margin:0}
+header .grow{flex:1;min-width:200px;color:var(--dim)}
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:7px 13px;cursor:pointer;text-decoration:none}
+button.main{background:var(--go);color:var(--go-ink);border-color:var(--go);font-weight:600}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.note{background:var(--soft);padding:10px 14px;border-radius:8px;margin:0 0 14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px;min-width:0}
+.bar{height:7px;border-radius:9px;background:var(--line);overflow:hidden;margin:10px 0 4px}.bar i{display:block;height:100%;background:var(--go);transition:width .4s}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}.two>div{min-width:0}
+.scroll{max-height:240px;overflow:auto;margin-top:8px}
+.row{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:14px}
+.row span:last-child{overflow-wrap:anywhere}
+.row small{color:var(--dim);display:block}.st{color:var(--dim)}.done,.resume{color:var(--go)}.waiting,.wait{color:var(--warn)}.failed,.error{color:var(--bad)}.running{color:var(--ink);font-weight:600}
+summary{cursor:pointer;font-weight:600}
+form,.filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:12px;margin-top:12px;align-items:end}
+label{display:block;font-size:13px;color:var(--dim)}
+input,select{font:inherit;width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);margin-top:3px}
+.checks{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 18px}.checks label{color:var(--ink);font-size:14px}.checks input{width:auto;margin:0 6px 0 0}
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.head h2{flex:1}
+.job{display:grid;grid-template-columns:52px minmax(0,1fr) 230px;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.score{font-size:20px;font-weight:700;color:var(--go);line-height:1.2}.score small{display:block;font-size:11px;font-weight:400;color:var(--dim)}
+.job a.t{font-weight:600;font-size:16px;color:var(--ink);overflow-wrap:anywhere}.meta{color:var(--dim);font-size:14px;overflow-wrap:anywhere}
+.pay{font-weight:600}.pay small{display:block;font-weight:400;color:var(--dim)}
+.sk{font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+.empty{padding:28px 0;color:var(--dim)}footer{color:var(--dim);font-size:13px;padding:0 0 30px}a{color:var(--go)}
+@media(max-width:760px){.two{grid-template-columns:1fr}.job{grid-template-columns:46px minmax(0,1fr)}.pay{grid-column:2}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Remote job agent</h1><div class="grow" id="status" role="status">Loading</div>
+<span id="controls"><button id="pause">Pause</button> <button id="stop">Stop agent</button></span></header>
+<main>
+<div class="note" id="note" hidden></div>
+<section class="panel"><div class="head"><h2 id="ptitle">Progress</h2><span id="pcount" class="st"></span></div>
+<div class="bar"><i id="pbar" style="width:0"></i></div>
+<details id="pd" open><summary>Steps and activity</summary><div class="two"><div><div class="scroll" id="tasks" tabindex="0" aria-label="Steps"></div></div><div><div class="scroll" id="log" tabindex="0" aria-label="Activity log"></div></div></div></details></section>
+
+<section class="panel" id="newsearch"><details><summary>New search</summary>
+<form id="form">
+<label>Job titles, separated by commas<input name="roles" required></label>
+<label>Countries, separated by commas<input name="countries" list="clist" placeholder="Any country"></label>
+<label>Job types: full, part, contract, temp, intern<input name="types" placeholder="Any"></label>
+<label>Workplace: remote, hybrid, onsite<input name="workplace" placeholder="Any"></label>
+<label>City<input name="city" placeholder="Any"></label>
+<label>Lowest salary a year<input name="salary_min" type="number" min="0" step="any"></label>
+<label>Highest salary a year<input name="salary_max" type="number" min="0" step="any"></label>
+<label>Currency<select name="currency" class="cur"></select></label>
+<label>Posted in the last (days)<input name="posted_within_days" type="number" min="1" step="any" placeholder="Any time"></label>
+<label>Lowest match score<input name="min_score" type="number" min="0" max="100"></label>
+<label>Pages to read per source<input name="pages" type="number" min="1" max="10"></label>
+<label>Repeat every (hours, 0 = never)<input name="repeat_hours" type="number" min="0" step="any"></label>
+<label>Extra skills to look for<input name="extra_skills"></label>
+<label>Resume: <span id="rname"></span><input type="file" id="resume" accept=".pdf,.docx,.txt,.md"></label>
+<div class="checks" id="srcs"></div>
+<div class="checks"><label><input type="checkbox" name="worldwide">Include "worldwide" jobs</label><label><input type="checkbox" name="unknown_location">Include jobs that give no location</label><label><input type="checkbox" name="unknown_salary">Include jobs that give no salary</label></div>
+<div><button class="main">Start search</button></div><div id="ferr" class="error" role="alert"></div>
+</form></details></section>
+<datalist id="clist"></datalist>
+
+<section class="panel"><div class="head"><h2 id="rcount">Matches</h2><button id="reset">Reset filters</button><a class="btn" id="csv" href="/jobs.csv" title="Saves the matches for the search settings above">Download search as CSV</a></div>
+<div class="filters" id="filters">
+<label>Search text<input id="f_text" placeholder="Title, company or skill"></label>
+<label>Posted from<input id="f_from" type="datetime-local"></label>
+<label>Posted to<input id="f_to" type="datetime-local"></label>
+<label>Country<select id="f_country"></select></label>
+<label>Job type<select id="f_type"><option value="">Any</option><option value="full">Full time</option><option value="part">Part time</option><option value="contract">Contract or freelance</option><option value="temp">Temporary</option><option value="intern">Internship</option></select></label>
+<label>Workplace<select id="f_place"><option value="">Any</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On site</option></select></label>
+<label>City<input id="f_city" placeholder="Any"></label>
+<label>Lowest salary a year<input id="f_min" type="number" min="0"></label>
+<label>Highest salary a year<input id="f_max" type="number" min="0"></label>
+<label>Show salaries in<select id="f_cur" class="cur"></select></label>
+<label>Source<select id="f_source"></select></label>
+<label>Lowest match score<input id="f_score" type="number" min="0" max="100"></label>
+<label>Sort by<select id="f_sort"><option value="score">Best match</option><option value="posted">Newest</option><option value="pay">Highest salary</option></select></label>
+<div class="checks"><label><input type="checkbox" id="f_world">Worldwide jobs</label><label><input type="checkbox" id="f_noloc">No location given</label><label><input type="checkbox" id="f_nopay">No salary given</label></div>
+</div><div id="jobs" style="margin-top:14px"></div><button id="more" hidden>Show more</button></section>
+<footer id="foot"></footer>
+</main>
+<script>
+const $=i=>document.getElementById(i),YEAR={hourly:2080,daily:260,weekly:52,fortnightly:26,monthly:12,annual:1};
+/*SNAPSHOT*/const snap=window.SNAPSHOT;let shownCur=null,S=null,rows=[],rates=null,shownRun=null,filtersFor=null,limit=40;
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+const time=t=>new Date(t*1000).toLocaleString([],{dateStyle:"medium",timeStyle:"short"});
+const conv=(v,a,b)=>v==null||!rates||!rates.rates[a]||!rates.rates[b]?null:v/rates.rates[a]*rates.rates[b];
+const money=(v,c)=>new Intl.NumberFormat([],{style:"currency",currency:c,maximumFractionDigits:0}).format(v);
+function pay(r,c){const s=r.salary;if(!s)return[null,null];const f=YEAR[s.period];return[s.min,s.max].map(v=>v==null?null:conv(v*f,s.currency,c))}
+async function post(p,b){const r=await fetch("/api/"+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+
+// Same rules as passes() in job-matching/scripts/matching.py
+function passes(r,f){
+ if(r.score<f.min_score||f.source&&r.source!==f.source||f.sources&&!f.sources.includes(r.source))return false;
+ if(f.places.length&&!f.places.includes(r.workplace)||f.types.length&&!f.types.some(t=>(r.types.length?r.types:["full"]).includes(t)))return false; // not stated counts as full time
+ if((f.from||f.to)&&!r.posted||f.from&&r.posted<f.from||f.to&&r.posted>f.to)return false;
+ if(f.countries.length&&!r.countries.some(c=>f.countries.includes(c))){if(r.worldwide){if(!f.world)return false}else if(r.countries.length||!f.noloc)return false}
+ if(f.city&&!r.location.toLowerCase().includes(f.city.toLowerCase()))return false;
+ if(f.min||f.max){let[a,b]=pay(r,f.cur);if(a==null&&b==null)return f.nopay;a??=b;b??=a;if(f.min&&b<f.min||f.max&&a>f.max)return false}
+ return true}
+const secs=v=>v?new Date(v).getTime()/1000:null;
+function readFilters(){const c=$("f_country").value;return{text:$("f_text").value.toLowerCase(),from:secs($("f_from").value),to:secs($("f_to").value),
+ countries:c==="*"?[]:c?[c]:S.filters.countries,types:$("f_type").value?[$("f_type").value]:S.filters.types,places:$("f_place").value?[$("f_place").value]:S.filters.workplace,city:$("f_city").value.trim(),min:+$("f_min").value,max:+$("f_max").value,cur:$("f_cur").value,source:$("f_source").value,sources:S.filters.sources,
+ min_score:+$("f_score").value,world:$("f_world").checked,noloc:$("f_noloc").checked,nopay:$("f_nopay").checked}}
+function options(sel,list,v){sel.replaceChildren(...list.map(([a,b])=>{const o=el("option","",b);o.value=a;return o}));if(v!=null)sel.value=v}
+function localInput(t){const d=new Date(t*1000);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)}
+function setFilters(){const f=S.filters;$("f_text").value=$("f_to").value="";$("f_from").value=f.posted_from?localInput(f.posted_from):"";$("f_city").value=f.city||"";$("f_type").value=f.types.length===1?f.types[0]:"";$("f_place").value=f.workplace.length===1?f.workplace[0]:"";
+ $("f_min").value=f.salary_min||"";$("f_max").value=f.salary_max||"";$("f_score").value=f.min_score;$("f_world").checked=f.worldwide;$("f_noloc").checked=f.unknown_location;$("f_nopay").checked=f.unknown_salary;
+ const names=S.countries,all=[...new Set(rows.flatMap(r=>r.countries))].sort((a,b)=>(names[a]||a).localeCompare(names[b]||b));
+ options($("f_country"),[["",f.countries.length?"Chosen: "+f.countries.join(", "):"Any country"],...(f.countries.length?[["*","Any country"]]:[]),...all.map(c=>[c,names[c]||c])],"");
+ options($("f_source"),[["","All"],...Object.entries(S.sources).map(([k,v])=>[k,v.label])],"");$("f_cur").value=shownCur=f.currency;limit=40}
+function currencies(){const l=rates?Object.keys(rates.rates).filter(c=>/^[A-Z]{3}$/.test(c)).sort():[S.profile.currency];document.querySelectorAll(".cur").forEach(s=>{const v=s.value||S.profile.currency;options(s,l.map(c=>[c,c]),v)})}
+
+function drawJobs(){if(!S)return;const f=readFilters();
+ let l=rows.filter(r=>passes(r,f)&&(!f.text||(r.title+" "+r.company+" "+r.matched+" "+r.missing).toLowerCase().includes(f.text)));
+ const by=$("f_sort").value;if(by==="posted")l.sort((a,b)=>(b.posted||0)-(a.posted||0));if(by==="pay")l.sort((a,b)=>Math.max(...pay(b,f.cur).map(Number))-Math.max(...pay(a,f.cur).map(Number)));
+ $("rcount").textContent=l.length+(l.length===1?" match":" matches")+" from "+rows.length+" related jobs";
+ $("more").hidden=l.length<=limit;$("jobs").replaceChildren(...l.slice(0,limit).map(r=>{
+  const j=el("article","job"),s=el("div","score",r.score);s.append(el("small","","of 100"));
+  const m=el("div"),a=el("a","t",r.title);if(r.url){a.href=r.url;a.target="_blank";a.rel="noopener"}
+  const src=el("div","meta",[r.company,r.location||"No location given",{remote:"remote",hybrid:"hybrid",onsite:"on site"}[r.workplace],r.types.map(t=>({full:"full time",part:"part time",contract:"contract",temp:"temporary",intern:"internship"}[t])).join(", ")||"type not stated",r.posted?"posted "+time(r.posted):"no date"].join(" · ")+" · via ");
+  [{source:r.source,url:r.url},...(r.also||[])].forEach((x,i)=>{const b=el("a","",S.sources[x.source].label);b.href=x.url;b.target="_blank";b.rel="noopener";if(i)src.append(", ");src.append(b)});
+  m.append(a,src);if(r.matched.length)m.append(el("div","sk","In your resume: "+r.matched.join(", ")));if(r.missing.length)m.append(el("div","sk meta","Not in your resume: "+r.missing.join(", ")));
+  const p=el("div","pay"),q=r.salary,v=pay(r,f.cur);
+  if(!q)p.append(el("span","meta","No salary given"));else{const u=v.filter(x=>x!=null);p.textContent=u.length?(q.min==null?"up to ":q.max==null?"from ":"")+[...new Set(u.map(x=>money(x,f.cur)))].join(" to ")+" a year":"Not converted";
+   p.append(el("small","","Listed: "+[...new Set([q.min,q.max].filter(x=>x!=null))].map(x=>x.toLocaleString()).join(" to ")+" "+q.currency+", "+q.period));q.guesses.forEach(g=>p.append(el("small","","Guess: "+g)))}
+  j.append(s,m,p);return j}));
+ if(!l.length)$("jobs").append(el("div","empty",S.run&&S.run.status==="active"?"Matches appear here when the search finishes.":"No jobs pass these filters. Try a wider date or salary range, or tick “No salary given”."))}
+
+function drawState(){const r=S.run,t=S.tasks,done=t.filter(x=>["done","failed"].includes(x.status)).length,wait=t.find(x=>x.status==="waiting");
+ let m=!r?"Getting ready":S.paused?"Paused":r.status==="active"?(wait&&!t.some(x=>x.status==="running")&&/internet/.test(wait.note)?"No internet. Will carry on by itself":"Searching"):r.status==="failed"?"Search failed: "+(r.summary?.error||""):"Last search finished "+time(r.finished);
+ if(snap)m="Saved copy from "+time(S.now)+". It does not update";
+ $("status").textContent=m;$("pause").textContent=S.paused?"Continue":"Pause";$("ptitle").textContent=r?"Search "+r.id:"Progress";$("pcount").textContent=done+" of "+t.length+" steps";$("pbar").style.width=(t.length?100*done/t.length:0)+"%";
+ const fill=(box,list)=>{const y=box.scrollTop;box.replaceChildren(...list);box.scrollTop=y};
+ fill($("tasks"),t.map(x=>{const d=el("div","row");d.append(el("span",x.status,{pending:"To do",running:"Working",done:"Done",waiting:"Waiting",failed:"Failed"}[x.status]));const b=el("span","",x.title);b.append(el("small","",(x.note||"")+(x.status==="waiting"?", next try "+new Date(x.next_try*1000).toLocaleTimeString():"")));d.append(b);return d}));
+ fill($("log"),S.log.map(x=>{const d=el("div","row");d.append(el("span","st",new Date(x.ts*1000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})),el("span",x.level,x.msg));return d}));
+ const n=$("note");n.hidden=!S.resume_is_sample;n.textContent=snap?"These scores use a made-up sample resume, and the job titles, countries and salary range are placeholders.":"These scores use a made-up sample resume. Open “New search” and add your own for real matches.";
+ $("rname").textContent=S.resume_name}
+function fillForm(){const p=S.profile,f=$("form");for(const e of f.elements){if(!e.name||e.type==="file")continue;if(e.type==="checkbox"){if(e.name!=="sources")e.checked=!!p[e.name]}else e.value=Array.isArray(p[e.name])?p[e.name].join(", "):p[e.name]??""}
+ $("srcs").replaceChildren(...Object.entries(S.sources).map(([k,v])=>{const l=el("label"),c=el("input");c.type="checkbox";c.name="sources";c.value=k;c.checked=p.sources.includes(k);l.append(c,v.label);return l}));
+ $("clist").replaceChildren(...Object.values(S.countries).map(c=>{const o=el("option");o.value=c;return o}))}
+function foot(){const f=$("foot");f.replaceChildren("Jobs from ");Object.values(S.sources).forEach((s,i)=>{const a=el("a","",s.label);a.href=s.home;f.append(i?", ":"",a)});const a=el("a","","Rates By Exchange Rate API");a.href="https://www.exchangerate-api.com";f.append(". ",a,S.rates_date?", updated "+time(S.rates_date):"",". Hourly pay is counted as 2,080 hours a year. Check pay and location on the original listing before you apply.")}
+async function refresh(){try{
+ S=snap?snap.state:await(await fetch("/api/state")).json();drawState();
+ const key=S.run&&S.run.id+S.run.status;
+ if(key!==shownRun){const d=snap?snap.results:await(await fetch("/api/results")).json();rows=d.rows;rates=d.rates;currencies();
+  if(filtersFor!==S.run?.id){fillForm();filtersFor=S.run?.id}setFilters();foot();shownRun=key;drawJobs()}
+ }catch(e){$("status").textContent="The agent is not running. Start it again to carry on where it left off."}
+ if(!snap)setTimeout(refresh,1500)}
+$("f_cur").addEventListener("input",()=>{const to=$("f_cur").value; // keep the salary range worth the same
+ for(const i of["f_min","f_max"]){const v=conv(+$(i).value||null,shownCur,to);if(v!=null)$(i).value=Math.round(v)}shownCur=to});
+$("filters").addEventListener("input",()=>{limit=40;drawJobs()});$("reset").onclick=()=>{setFilters();drawJobs()};$("more").onclick=()=>{limit+=40;drawJobs()};
+$("pause").onclick=()=>post(S.paused?"resume":"pause");$("stop").onclick=()=>post("stop");
+$("form").onsubmit=async e=>{e.preventDefault();const f=e.target,b={};$("ferr").textContent="";for(const x of f.elements)if(x.name&&x.name!=="sources")b[x.name]=x.type==="checkbox"?x.checked:x.value;b.sources=[...f.querySelectorAll("[name=sources]:checked")].map(x=>x.value);
+ try{const file=$("resume").files[0];if(file){const u=await new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});b.resume=(await post("upload",{name:file.name,data:u.split(",")[1]})).resume}
+ await post("search",b);$("resume").value="";scrollTo({top:0})}catch(x){$("ferr").textContent=x.message}};
+if(snap){for(const i of["controls","newsearch","csv"])$(i).hidden=true;$("pd").open=false}
+refresh();
+</script>
+</body>
+</html>

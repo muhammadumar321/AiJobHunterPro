@@ -1,0 +1,44 @@
+name: Collect jobs and update the site
+on:
+  schedule:
+    - cron: "17 4,16 * * *"
+  workflow_dispatch:
+concurrency:
+  group: site
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v5
+        with:
+          path: data
+          key: jobs-${{ github.run_id }}
+          restore-keys: jobs-
+      - run: python -m unittest discover tests
+      - run: python -u web/bridge.py site site-out
+        env:
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site-out
+  publish:
+    needs: collect
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
